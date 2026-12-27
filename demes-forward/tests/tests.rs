@@ -524,6 +524,27 @@ where
 }
 
 #[test]
+fn test_readme_example() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = "
+time_units: generations
+demes:
+  - name: island
+    epochs:
+      - {start_size: 100, end_time: 2}
+      - {start_size: 200}
+";
+    let model = demes::loads(yaml)?;
+    let graph = demes_forward::ForwardGraph::new_discrete_time(model, 0)?;
+    let sizes: Vec<_> = graph
+        .deme_size_history("island")?
+        .map(|generation| generation.size())
+        .collect();
+
+    assert_eq!(sizes, [100.0, 200.0, 200.0]);
+    Ok(())
+}
+
+#[test]
 fn test_size_history() {
     let yaml = "
 time_units: generations

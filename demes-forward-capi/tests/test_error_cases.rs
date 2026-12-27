@@ -99,6 +99,14 @@ make_test_of_const_api_with_null!(
 make_test_of_const_api_with_null!(test_ub_cloning_rates, forward_graph_cloning_rates);
 make_test_of_const_api_with_null!(test_ub_selfing_rates, forward_graph_selfing_rates);
 
+#[test]
+fn test_model_end_time_with_null_graph() {
+    let mut status = 0;
+    let end_time = unsafe { forward_graph_model_end_time(std::ptr::null(), &mut status) };
+    assert!(status < 0);
+    assert!(end_time.is_nan());
+}
+
 fn simple_yaml() -> std::ffi::CString {
     let yaml = "
 time_units: generations

@@ -597,13 +597,19 @@ pub unsafe extern "C" fn forward_graph_ancestry_proportions(
 ///
 /// # Safety
 ///
-/// `graph` must be a valid pointer to an [`OpaqueForwardGraph`].
-/// `status` must be a valid pointer to an `i32`.
+/// `graph` must be null or a valid pointer to an [`OpaqueForwardGraph`].
+/// `status` must be a valid pointer to an `i32`. A null graph sets a negative
+/// status and returns `NaN`.
 #[no_mangle]
 pub unsafe extern "C" fn forward_graph_model_end_time(
     graph: *const OpaqueForwardGraph,
     status: *mut i32,
 ) -> f64 {
+    if graph.is_null() {
+        *status = ErrorCode::GraphIsNull as i32;
+        return f64::NAN;
+    }
+
     *status = 0;
     if (*graph).error.is_some() || (*graph).graph.is_none() {
         *status = -1;

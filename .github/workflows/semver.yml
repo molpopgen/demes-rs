@@ -26,7 +26,7 @@ jobs:
         uses: baptiste0928/cargo-install@v3
         with:
           crate: cargo-semver-checks
-          version: "~0.45.0"
+          version: "~0.52.0"
       - name: run check-release
         # We do each crate separately b/c the demes ffi crate
         # is not yet on crates.io so there are no docs to compare to

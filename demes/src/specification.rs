@@ -964,26 +964,8 @@ impl UnresolvedEpoch {
         self.start_size = rescale_input_size(self.start_size, scaling_factor);
         self.end_size = rescale_input_size(self.end_size, scaling_factor);
 
-        self.cloning_rate = self.cloning_rate.map_or_else(
-            || None,
-            |c| {
-                if f64::from(c) > 0.0 {
-                    Some(c)
-                } else {
-                    None
-                }
-            },
-        );
-        self.selfing_rate = self.selfing_rate.map_or_else(
-            || None,
-            |s| {
-                if f64::from(s) > 0.0 {
-                    Some(s)
-                } else {
-                    None
-                }
-            },
-        );
+        self.cloning_rate = self.cloning_rate.filter(|&c| f64::from(c) > 0.0);
+        self.selfing_rate = self.selfing_rate.filter(|&s| f64::from(s) > 0.0);
         Ok(())
     }
 }
@@ -2358,6 +2340,15 @@ impl TryFrom<&str> for MetadataIntermediate {
     type Error = DemesError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
+        use std::str::FromStr;
+        Self::from_str(value)
+    }
+}
+
+impl std::str::FromStr for MetadataIntermediate {
+    type Err = DemesError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         let value: std::collections::BTreeMap<String, serde_yaml::Value> =
             serde_yaml::from_str(value).map_err(|e| DemesError::YamlError(OpaqueYamlError(e)))?;
         if value.is_empty() {

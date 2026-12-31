@@ -162,7 +162,7 @@ pub unsafe extern "C" fn forward_graph_initialize_from_yaml_round_epoch_sizes(
         }
         (y, None) => {
             assert!(y < 0);
-            return -1;
+            return y;
         }
     };
     let dg = match dg.into_integer_start_end_sizes() {
@@ -179,6 +179,7 @@ pub unsafe extern "C" fn forward_graph_initialize_from_yaml_round_epoch_sizes(
     0
 }
 
+// TODO: need to document the error state here
 /// # Safety
 ///
 /// * `file_name` must be a non-NULL pointer to valid utf8.
@@ -440,6 +441,9 @@ pub unsafe extern "C" fn forward_graph_any_extant_parent_demes(
 /// `graph` must be a valid pointer
 #[no_mangle]
 pub unsafe extern "C" fn forward_graph_number_of_demes(graph: *const OpaqueForwardGraph) -> isize {
+    if graph.is_null() {
+        return -1;
+    }
     match &(*graph).graph {
         Some(graph) => graph.num_demes_in_model() as isize,
         None => -1,
@@ -604,6 +608,10 @@ pub unsafe extern "C" fn forward_graph_model_end_time(
     graph: *const OpaqueForwardGraph,
     status: *mut i32,
 ) -> f64 {
+    if graph.is_null() {
+        *status = ErrorCode::GraphIsNull as i32;
+        return f64::NAN;
+    }
     *status = 0;
     if (*graph).error.is_some() || (*graph).graph.is_none() {
         *status = -1;
@@ -645,6 +653,10 @@ pub unsafe extern "C" fn forward_graph_get_demes_graph(
     graph: *const OpaqueForwardGraph,
     status: *mut i32,
 ) -> *mut c_char {
+    if graph.is_null() {
+        *status = ErrorCode::GraphIsNull as i32;
+        return std::ptr::null_mut();
+    }
     match &(*graph).graph {
         None => std::ptr::null_mut(),
         Some(g) => {
@@ -1172,6 +1184,66 @@ migrations: []
             assert_eq!(graph.init_with_yaml_round_epoch_sizes(10.0, yaml), 0);
             let x = graph.as_ptr();
             assert!(!unsafe { forward_graph_is_error_state(x) });
+        }
+    }
+
+    #[test]
+    fn test_null_ptr_get_demes_graph() {
+        let mut status = 0_i32;
+        let g = unsafe { forward_graph_get_demes_graph(std::ptr::null(), &mut status) };
+        assert_eq!(status, ErrorCode::GraphIsNull as i32);
+        assert!(g.is_null())
+    }
+
+    #[test]
+    fn test_null_ptr_model_end_time() {
+        let mut status = 0_i32;
+        let t = unsafe { forward_graph_model_end_time(std::ptr::null(), &mut status) };
+        assert_eq!(status, ErrorCode::GraphIsNull as i32);
+        assert!(t.is_nan())
+    }
+
+    #[test]
+    fn test_null_ptr_number_of_demes() {
+        let nd = unsafe { forward_graph_number_of_demes(std::ptr::null()) };
+        assert_eq!(nd, -1)
+    }
+
+    #[test]
+    fn test_null_ptr_initialize_yaml_round_epoch_sizes() {
+        let yaml = "
+time_units: generations
+demes:
+- name: deme1
+  start_time: .inf
+  epochs:
+  - {end_size: 99.99000049998334, end_time: 8000.0, start_size: 99.99000049998334}
+  - {end_size: 100.0, end_time: 4000.0, start_size: 99.99000049998334}
+  - {end_size: 100, end_time: 0, start_size: 100.0}
+migrations: []
+";
+        let yaml_cstr = CString::new(yaml).unwrap();
+        let yaml_c_char: *const c_char = yaml_cstr.as_ptr() as *const c_char;
+        let g = unsafe {
+            forward_graph_initialize_from_yaml_round_epoch_sizes(
+                yaml_c_char,
+                1.,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(g, ErrorCode::GraphIsNull as i32);
+
+        // Case 2: the yaml is NULL
+        {
+            let mut graph = GraphHolder::new();
+            let g = unsafe {
+                forward_graph_initialize_from_yaml_round_epoch_sizes(
+                    std::ptr::null(),
+                    1.,
+                    graph.as_mut_ptr(),
+                )
+            };
+            assert_eq!(g, -1);
         }
     }
 }
